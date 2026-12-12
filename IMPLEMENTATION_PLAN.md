@@ -229,11 +229,11 @@ Work **one phase at a time**. Never start the next phase until the current phase
 
 ---
 
-## 7. Open Questions / Clarifications Before Starting Phase 1
+## 7. Confirmed Decisions (Ready for Phase 1)
 
-1. **Workspace Location:** Should we initialize Git and create all project folders directly inside `D:\Code\system agent\` alongside `HARDWAREMIND_DEVELOPMENT_SPEC.md`, or inside a `hardwaremind-ai/` subfolder?
-2. **Local Ollama Model:** Which Ollama model do you currently have installed (or plan to pull, e.g., `llama3.1:8b` or `qwen2.5:7b`)?
-3. **Linux Test Environment:** Do you have WSL2 Ubuntu working from your regular terminal, or a Linux laptop/VM we will test Phases 2–7 on?
+1. **Workspace Location:** Git repository initialized directly in `D:\Code\system agent\`, and the MVP file structure has been scaffolded there.
+2. **Local Ollama Model:** Uses the locally installed Ollama model (configurable via `.env` / `OLLAMA_MODEL`).
+3. **Linux Test Environment:** Uses existing **WSL2 Ubuntu** for Linux command/file verification (without installing Linux natively on the laptop), while clearly documenting WSL2 hardware virtualization limitations in `README.md` per Spec Section 15.
 
 ---
-*Ready for your review. Once you confirm the questions above (or approve the plan), we will start **Phase 1 — Project Scaffold & Safe Command Runner**.*
+*File structure created. Ready to begin **Phase 1 — Project Scaffold & Safe Command Runner** on your go-ahead.*

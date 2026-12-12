@@ -1,0 +1,1 @@
+# Core dependencies will be pinned/verified in Phase 1
