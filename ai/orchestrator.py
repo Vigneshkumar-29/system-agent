@@ -54,8 +54,9 @@ def trim_history(
     history: Sequence[Mapping[str, Any]] | None,
     *,
     max_messages: int = 6,
+    max_chars_per_message: int = 1200,
 ) -> list[dict[str, str]]:
-    """Keep only recent user/assistant text turns to bound LLM context size."""
+    """Keep only recent user/assistant text turns with bounded message length."""
     if not history or max_messages <= 0:
         return []
 
@@ -64,8 +65,36 @@ def trim_history(
         role = msg.get("role")
         content = msg.get("content")
         if role in {"user", "assistant"} and isinstance(content, str) and content.strip():
-            cleaned.append({"role": role, "content": content.strip()})
+            text = content.strip()
+            if max_chars_per_message > 0 and len(text) > max_chars_per_message:
+                text = text[:max_chars_per_message].rstrip() + "..."
+            cleaned.append({"role": role, "content": text})
     return cleaned[-max_messages:]
+
+
+def _requests_fresh_inspection(question: str) -> bool:
+    """Detect when the user explicitly asks to re-run or refresh an inspection."""
+    lowered = question.lower()
+    refresh_markers = (
+        "refresh",
+        "re-inspect",
+        "reinspect",
+        "recheck",
+        "re-check",
+        "inspect again",
+        "check again",
+    )
+    return any(marker in lowered for marker in refresh_markers)
+
+
+def _cap_evidence_payload(tool_results: list[ToolResult], max_chars: int) -> str:
+    """Serialize tool results cleanly while capping total payload characters."""
+    payload = json.dumps([r.model_dump() for r in tool_results], indent=2)
+    if max_chars > 0 and len(payload) > max_chars:
+        suffix = "\n... [evidence truncated to configured limit]"
+        keep = max(0, max_chars - len(suffix))
+        return payload[:keep] + suffix
+    return payload
 
 
 def _validate_raw_calls(raw_calls: list[dict[str, Any]]) -> tuple[list[ToolCall], list[str]]:
@@ -126,10 +155,12 @@ class HardwareOrchestrator:
         *,
         max_history_messages: int = 6,
         max_tools_per_turn: int = 4,
+        max_evidence_chars: int = 12000,
     ) -> None:
         self.client = client
         self.max_history_messages = max_history_messages
         self.max_tools_per_turn = max_tools_per_turn
+        self.max_evidence_chars = max_evidence_chars
 
     def _select_via_json(
         self,
@@ -224,6 +255,9 @@ class HardwareOrchestrator:
             needs_tool, calls, direct_reply, parse_err = _parse_json_selection(content)
             if parse_err is None and (calls or direct_reply):
                 return calls, direct_reply, True, None
+            # Model emitted invalid/disallowed JSON directly in content; retry safely via JSON mode
+            calls, direct_reply, err = self._select_via_json(user_question, bounded_history)
+            return calls, direct_reply, True, err
 
         if content:
             return [], content, False, None
@@ -273,11 +307,12 @@ class HardwareOrchestrator:
                 used_fallback_json=used_json,
             )
 
+        effective_refresh = force_refresh or _requests_fresh_inspection(question)
         calls_to_run = selected_calls[: self.max_tools_per_turn]
         tool_results: list[ToolResult] = []
         for call in calls_to_run:
             can_reuse = (
-                not force_refresh
+                not effective_refresh
                 and cached_results is not None
                 and not is_dynamic_tool(call.name)
                 and call.name in cached_results
@@ -291,7 +326,7 @@ class HardwareOrchestrator:
                     cached_results[call.name] = result
             tool_results.append(result)
 
-        evidence_payload = json.dumps([r.model_dump() for r in tool_results], indent=2)
+        evidence_payload = _cap_evidence_payload(tool_results, self.max_evidence_chars)
         answer_messages: list[dict[str, Any]] = [
             {"role": "system", "content": build_answer_generation_prompt()},
             *bounded_history,
