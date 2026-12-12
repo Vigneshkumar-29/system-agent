@@ -150,16 +150,15 @@ pytest -v
 
 ## Supported Environments & Known Limitations
 
-- **Supported Target OS:** Linux (tested via unit-test fixtures and designed for Ubuntu / standard Linux `/proc`, `/sys`, `lscpu`, `lsblk`, `lspci`).
-- **WSL2 Limitations:** Running inside WSL2 Ubuntu virtualizes hardware topology. WSL2 typically does not expose the host's physical PCI GPU (`lspci`), physical battery (`/sys/class/power_supply`), physical NVMe/SATA controllers, or physical SMBIOS DIMM slots accurately. Treat WSL2 output as virtualized guest hardware unless validated on a native Linux laptop.
+- **Supported Target OS:** Linux (validated via unit tests and a live run inside Ubuntu in VMware Workstation; designed for Ubuntu / standard Linux `/proc`, `/sys`, `lscpu`, `lsblk`, `lspci`).
+- **VM / WSL2 Virtualization Limitations:** Running inside a VM (VMware/VirtualBox) or WSL2 virtualizes parts of the hardware—for example, the GPU may appear as `VMware SVGA II Adapter` (`vmwgfx`), virtual disks may omit NVMe/SATA transport details, and `/sys/class/power_supply` may not expose a physical battery. Treat VM/WSL2 hardware details as guest-visible hardware unless validated on a native Linux laptop.
 - **Windows Native Host:** Running `app.py` directly on Windows will render the UI and chat safely, but Linux inspection tools and `/proc`/`/sys` paths will report `unavailable` as designed.
 - **SMBIOS / DIMM Upgrade Capacity:** Physical RAM slot counts (`dmidecode`) are deferred post-MVP; `/proc/meminfo` cannot determine upgrade compatibility.
 
 ---
 
-## Live Demo & Screenshots Checklist
+## Screenshots
 
-Capture screenshots during a live run on WSL2 Ubuntu or a Linux laptop with `ollama serve` active:
-1. Main dashboard showing Ollama connected, **Hardware Overview** cards, and a `get_cpu_info` / `get_memory_info` answer with the **Sources / inspected data** expander open.
-2. Unavailable/honesty state (for example asking about physical RAM upgrade slots or battery on a VM/desktop).
-3. Automated test run output (`57` passing tests).
+Live run on **Ubuntu** (VMware Workstation) connected to local **Ollama (`llama3.1`)**, showing populated **Hardware Overview** cards, tool statuses, accurate RAM breakdown (`Available` vs `Free` vs `Used`), and honest reporting that physical DIMM slots are unavailable from `/proc/meminfo`:
+
+![HardwareMind running on Ubuntu with local Ollama](docs/screenshots/hardwaremind-ubuntu-demo.png)
